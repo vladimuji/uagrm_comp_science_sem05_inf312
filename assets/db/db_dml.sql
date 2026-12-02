@@ -1,234 +1,89 @@
--- Create logistics database
-CREATE DATABASE logistics;
+
+SET IDENTITY_INSERT dbo.users ON;
+
+INSERT INTO dbo.users
+    (id, password, last_login, is_superuser, username, first_name, last_name,
+     email, is_staff, is_active, date_joined, ci,
+     created_at, updated_at, deleted_at)
+VALUES
+(1,
+ N'pbkdf2_sha256$1500000$XBycVM4cnjnTz0gCJDjNvw$Way3G0FwK0K9W/uLEbClpY1CoZLFxb4kjLw6FLh0AIM=',
+ '2026-11-20 23:13:21.1267650',
+ 1,
+ N'vladimuji',
+ N'Vladimir Marco',
+ N'M' + NCHAR(250) + N'jica Pinto',
+ N'vladimuji84@gmail.com',
+ 1, 1,
+ '2026-10-03 06:04:06.4050650',
+ '5304553',
+ '2026-11-21 00:17:04.170', '2026-11-21 00:17:04.170', NULL),
+
+(2,
+ N'pbkdf2_sha256$1500000$wokl4HiKQ25nnO2tku9Jjl$9VrS4l4yxrRUQV8IxG5KSofJtew+kihRr3AOmRUNXVQ=',
+ '2026-11-20 23:13:14.8382810',
+ 0,
+ N'user1',
+ N'',
+ N'',
+ N'user1@gmail.com',
+ 0, 1,
+ '2026-11-06 07:04:55.3961690',
+ NULL,
+ '2026-11-21 00:17:04.170', '2026-11-21 00:17:04.170', NULL);
+
+SET IDENTITY_INSERT dbo.users OFF;
 GO
 
--- Use logistics databse
-USE logistics;
+
+-- =====================================================================
+-- 11) CATALOG SEEDS
+-- (NCHAR(225) = a with acute accent, so the script does not depend
+--  on the file encoding)
+-- =====================================================================
+
+SET IDENTITY_INSERT dbo.cargo_type ON;
+INSERT INTO dbo.cargo_type (id, description) VALUES
+(1, N'Mudanza'),
+(2, N'Flete urbano'),
+(3, N'Interdepartamental');
+SET IDENTITY_INSERT dbo.cargo_type OFF;
 GO
 
--- =========================
--- Table: users
--- =========================
-CREATE TABLE users (
-    id INT PRIMARY KEY,
-    ci VARCHAR(20) UNIQUE,
-    fullname VARCHAR(100),
-    email VARCHAR(100) UNIQUE,
-    password VARCHAR(200)
-);
-
--- =========================
--- Table: customer
--- =========================
-CREATE TABLE customer (
-    user_id INT PRIMARY KEY,
-    loyalty_points FLOAT,
-    FOREIGN KEY (user_id) REFERENCES [users](id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE
-);
-
--- =========================
--- Table: staff
--- =========================
-CREATE TABLE staff (
-    user_id INT PRIMARY KEY,
-    is_admin BIT,
-    FOREIGN KEY (user_id) REFERENCES [users](id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE
-);
-
--- =========================
--- Table: driver
--- =========================
-CREATE TABLE driver (
-    user_id INT PRIMARY KEY,
-    license VARCHAR(50),
-    FOREIGN KEY (user_id) REFERENCES [users](id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE
-);
-
--- =========================
--- Table: car_owner
--- =========================
-CREATE TABLE car_owner (
-    user_id INT PRIMARY KEY,
-    crpva VARCHAR(50) UNIQUE,
-    FOREIGN KEY (user_id) REFERENCES [users](id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE
-);
-
--- =========================
--- Table: car
--- =========================
-CREATE TABLE car (
-    plate VARCHAR(20) PRIMARY KEY,
-    brand VARCHAR(50),
-    model VARCHAR(50),
-    color VARCHAR(30),
-    capacity VARCHAR(30),
-    driver_id INT NULL,
-    car_owner_id INT NULL,
-    FOREIGN KEY (driver_id) REFERENCES driver(user_id)
-        ON DELETE NO ACTION --Not posible to SET NULL coz multiple paths(via driver→user, car_owner→user), so need a Trigger
-        ON UPDATE NO ACTION, --Not posible to set CASCADE coz multiple paths(via driver→user, car_owner→user), so need a Trigger
-    FOREIGN KEY (car_owner_id) REFERENCES car_owner(user_id)
-        ON DELETE NO ACTION --Not posible to SET NULL coz multiple paths(via driver→user, car_owner→user), so need a Trigger
-        ON UPDATE NO ACTION --Not posible to set CASCADE coz multiple paths(via driver→user, car_owner→user), so need a Trigger
-);
-
--- =========================
--- Table: geographic_zone
--- =========================
-CREATE TABLE geographic_zone (
-    id INT PRIMARY KEY,
-    zone_name VARCHAR(100),
-    description VARCHAR(200),
-    latitude VARCHAR(50),
-    longitude VARCHAR(50)
-);
-
--- =========================
--- Table: service_status
--- =========================
-CREATE TABLE service_status (
-    id INT PRIMARY KEY,
-    description VARCHAR(100)
-);
-
--- =========================
--- Table: cargo_service
--- =========================
-CREATE TABLE cargo_service (
-    id INT PRIMARY KEY,
-    cargo_detail VARCHAR(200),
-    origin VARCHAR(100),
-    destination VARCHAR(100),
-    date_time_scheduled DATETIME,
-    agreed_price FLOAT,
-    status INT NOT NULL,
-    driver_id INT NULL,
-    zone_id INT NOT NULL,
-    customer_id INT NOT NULL,
-    FOREIGN KEY (status) REFERENCES service_status(id)
-        ON DELETE NO ACTION
-        ON UPDATE CASCADE,
-    FOREIGN KEY (driver_id) REFERENCES driver(user_id)
-        ON DELETE NO ACTION --Needs Trigger [ON DELETE SET NULL]
-        ON UPDATE NO ACTION, --Needs Trigger [ON UPDATE CASCADE]
-    FOREIGN KEY (zone_id) REFERENCES geographic_zone(id)
-        ON DELETE NO ACTION
-        ON UPDATE CASCADE,
-    FOREIGN KEY (customer_id) REFERENCES customer(user_id)
-        ON DELETE NO ACTION --Needs Trigger [ON DELETE CASCADE]
-        ON UPDATE NO ACTION --Needs Trigger [ON UPDATE CASCADE]
-);
-
--- =========================
--- Table: payment_method
--- =========================
-CREATE TABLE payment_method (
-    id INT PRIMARY KEY,
-    method_name VARCHAR(50)
-);
-
--- =========================
--- Table: payment_receipt
--- =========================
-CREATE TABLE payment_receipt (
-    number INT PRIMARY KEY,
-    date_time DATETIME,
-    amount FLOAT,
-    payment_method INT NOT NULL,
-    cargo_service_id INT NOT NULL,
-    customer_id INT NOT NULL,
-    FOREIGN KEY (payment_method) REFERENCES payment_method(id)
-        ON DELETE NO ACTION
-        ON UPDATE CASCADE,
-    FOREIGN KEY (cargo_service_id) REFERENCES cargo_service(id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE,
-    FOREIGN KEY (customer_id) REFERENCES customer(user_id)
-        ON DELETE NO ACTION --Needs Trigger [ON DELETE CASCADE]
-        ON UPDATE NO ACTION --Needs Trigger [ON UPDATE CASCADE]
-);
-
--- =========================
--- Table: users_mobiles
--- Composite PK (user_id + mobile)
--- =========================
-CREATE TABLE users_mobiles (
-    user_id INT NOT NULL,
-    mobile VARCHAR(20) NOT NULL,
-    PRIMARY KEY (user_id, mobile),
-    FOREIGN KEY (user_id) REFERENCES [users](id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE
-);
-
--- =========================
--- Table: users_addresses
--- Composite PK (user_id + address)
--- =========================
-CREATE TABLE users_addresses (
-    user_id INT NOT NULL,
-    address VARCHAR(200) NOT NULL,
-    PRIMARY KEY (user_id, address),
-    FOREIGN KEY (user_id) REFERENCES [users](id)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE
-);
-
--- ---------------------------------------------------------
--- Audit table (used by the trigger in trg_audit_nodes)
--- ---------------------------------------------------------
-IF OBJECT_ID('dbo.audit_log', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.audit_log (
-        id            INT IDENTITY(1,1) PRIMARY KEY,
-        table_name    VARCHAR(50)   NOT NULL,
-        operation     VARCHAR(10)   NOT NULL,   -- INSERT / UPDATE / DELETE
-        row_id        INT           NULL,
-        old_values    NVARCHAR(MAX) NULL,
-        new_values    NVARCHAR(MAX) NULL,
-        changed_at    DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME()
-    );
-END
+SET IDENTITY_INSERT dbo.service_status ON;
+INSERT INTO dbo.service_status (id, description) VALUES
+(1, N'Pendiente'),
+(2, N'Asignado'),
+(3, N'En tr' + NCHAR(225) + N'nsito'),
+(4, N'Entregado'),
+(5, N'Cancelado');
+SET IDENTITY_INSERT dbo.service_status OFF;
 GO
 
--- Create nodes table
-CREATE TABLE nodes (
-    id INT NOT NULL PRIMARY KEY,
-    city_name VARCHAR(50) NOT NULL,
-    state VARCHAR(100) NOT NULL,
-    latitude FLOAT NOT NULL,       -- DOUBLE en MySQL → FLOAT en SQL Server
-    longitude FLOAT NOT NULL,
-    listed BIT DEFAULT 0           -- BOOLEAN en MySQL → BIT en SQL Server
-);
+SET IDENTITY_INSERT dbo.payment_method ON;
+INSERT INTO dbo.payment_method (id, method_name) VALUES
+(1, 'Efectivo'),
+(2, 'QR'),
+(3, 'Transferencia'),
+(4, 'Tigo Money'),
+(5, 'POS');
+SET IDENTITY_INSERT dbo.payment_method OFF;
 GO
 
--- Create edges table
-CREATE TABLE edges (
-    origin_node INT NOT NULL,
-    destination_node INT NOT NULL,
-    range_km FLOAT NOT NULL,
-    locked_road BIT DEFAULT 0,     -- BOOLEAN → BIT
-    gas_cost FLOAT NOT NULL,
-    cash_cost FLOAT NOT NULL,
-    time_lapse TIME NOT NULL,
-    google_json NVARCHAR(MAX) NOT NULL, -- JSON en MySQL → NVARCHAR(MAX) en SQL Server
-    CONSTRAINT PK_edges PRIMARY KEY (origin_node, destination_node)
-);
+
+insert into coverage_type (description) values
+('Anillo'),
+('Municipio Satélite'),
+('Otro')
 GO
+
 
 ----------------------------------------------
 -- =========================================
 -- INSERTS FOR TABLE: nodes
 -- Generated from nodes.json
 -- =========================================
+SET IDENTITY_INSERT nodes ON;
 INSERT INTO nodes (id, city_name, state, latitude, longitude, listed) 
 VALUES
 (1, 'La Paz', 'La Paz', -16.5, -68.1193, 1),
@@ -351,6 +206,8 @@ VALUES
 (118, 'Porvenir', 'Pando', -11.05, -68.7, 0),
 (119, 'Filadelfia', 'Pando', -11.4667, -68.9333, 0),
 (120, 'Bella Flor', 'Pando', -10.8667, -65.3833, 0);
+SET IDENTITY_INSERT nodes OFF;
+GO
 
 -- =========================================
 -- INSERTS FOR TABLE: edges
@@ -360,7 +217,6 @@ VALUES
 -- INSERTS for edges (from edges_merged.json)
 SET NOCOUNT ON;
 GO
-
 INSERT INTO edges (origin_node, destination_node, range_km, locked_road, gas_cost, cash_cost, time_lapse, google_json) VALUES (1, 2, 14.38, 0, 21.39, 60.38, '00:27:04', N'{"distance_matrix":{"status":"OK","origin_addresses":["C. Francisco de Miranda 1748, La Paz, Bolivia"],"destination_addresses":["FRVP+XQM Pasarela Del Arquitecto, Av 6 de Marzo, El Alto, Bolivia"],"rows":[{"elements":[{"distance":{"text":"14.4 km","value":14375},"duration":{"text":"27 mins","value":1624},"status":"OK"}]}]},"directions":{"overview_polyline":"~sucBdpw~KpDG`BG?DPzI?`@?DIDKDgCpBs@h@URKIOGOGQC_@AiDHYF]NYZOXI^A\\@b@Fd@LVXVf@VPPFTb@bBLhAF\\HLFBD@DJBNBbA@|EItAIt@AREx@UfB_A~C_@nAQ^i@bAs@vAe@`Ak@zAIJQKWSO]SgAG[EOQb@w@~Aw@~AyG~MoCpFo@nAB@yAlC{AxCWZ_BfAwA`AYXBRWXa@d@s@|@_AvA]l@Un@oFdQY`Aq@tAk@`AiAdAuD|CaAl@y@ZUD{Bp@mCv@m@Vu@d@o@l@qBfCe@d@k@^s@ZmDhAiIjCiBn@mAj@YTYXSTSVmAlCe@v@Q\\e@n@s@n@kGjFuAnAiAv@oAf@q@PaBZg@@iBQyASkEw@eCg@_AMiEEoGAgBBiFRsAHaGt@{@?[Eu@U{B}@}EuAk@Ui@][YSUg@gAe@_BK{@m@cEO{@q@}Bg@sAg@_Aa@c@k@_@a@Q{@Oy@C}@Hs@Pi@X[\\g@x@Md@Mz@DfAVjAZt@f@l@~@x@|CdClB|A\\^R`@f@tAlAfEXv@`@r@^d@f@d@v@j@ZPbA`@bC|@~@`@vAz@xCzBz@h@x@XlAXhBVf@J|@ThBNfAXZJn@\\t@p@h@x@Vh@n@jBfBzE`@`AZp@t@bAbAp@b@R`@HZ@x@?|@GvASjC{@nA_@jAUjAMlBDjC^lCZ|AZdAJt@DdG^jER`@BzAThAPb@@l@I`@I\\Sj@e@lAi@z@_@v@]p@KrBIbADz@VPFtAz@jAxADL\\`AVhBAlAMbDOnAIVg@dL?fBJ`APt@d@dA|@hBjAzBz@nAjAlAl@d@x@h@p@ZjA`@f@J`BZf@D~B@tBOlAW~@WjBw@v@c@rBuAlDcCjA_AlAsA^e@v@wA|@mBt@oAl@y@jAoAbCwBxBkBVQr@[v@Ut@KhAEdACpBMdCWlBWfCc@t@GfEHrBNz@PrAV^Xt@h@HH"}}');
 GO
 INSERT INTO edges (origin_node, destination_node, range_km, locked_road, gas_cost, cash_cost, time_lapse, google_json) VALUES (2, 1, 14.79, 0, 22.01, 62.12, '00:26:41', N'{"distance_matrix":{"status":"OK","origin_addresses":["FRVP+XQM Pasarela Del Arquitecto, Av 6 de Marzo, El Alto, Bolivia"],"destination_addresses":["C. Francisco de Miranda 1748, La Paz, Bolivia"],"rows":[{"elements":[{"distance":{"text":"14.8 km","value":14790},"duration":{"text":"27 mins","value":1601},"status":"OK"}]}]},"directions":{"overview_polyline":"nqvcBnc`_LpDxC|@x@~ApAHHLO[YgAy@a@YmAkAoAmA]_@]o@g@{@MIMESA]?]DIDa@Ks@Kk@GMCoCIeA?}AB}BVeEl@mC\\sAJiABaALkA\\m@V]TiCtBmB`BaA`AcApA}BtE]j@u@~@m@n@k@d@uAbA_G|DcAl@o@TmAd@mA^_@Ju@FiAD}AA}@GeAQ}@WeA]y@a@y@i@}@s@i@k@_@e@oA{BgBsD[_AI[K_ABWFaBP_FJsCHo@Z{EBeBEg@Gu@]oAo@cAU]u@o@]U]So@UeAOyA?gABg@Fs@X_CdAcAj@c@ZYHa@Dc@?c@EsCg@aBIiBCqCOeBIuBQu@OoAMgBYmCe@y@Io@C}@@k@HgB`@qErAeAPeBNw@Eu@WcAy@k@m@_@u@mAuCwAuDe@oAYo@e@q@m@k@u@e@o@WaASaAMsCa@yAQ_ASy@]cAq@w@m@aCaB{@a@c@O{EgBoAw@a@_@}@iA]w@oAqDq@cCc@y@g@m@{AqAgBqAuAcAq@s@c@w@Qi@Gc@Cc@@w@Ry@b@s@`@Yx@_@`AQl@Ar@Ft@Vt@j@j@x@`@~@^dAXhAd@jCt@bFR`ANb@x@zAd@j@`@Zz@f@zDpAtCbAl@Nl@DtA?hGa@hE]tE[nCI`BAzB@x@@jBZrGhArBb@dATz@Jx@C~@KtDoBVQdBuAfC_CpCaChBaBb@q@Ta@bBkDp@eAl@i@l@[xAe@pCy@fAa@xBo@lA[fB_@|@e@r@o@|BoCh@o@j@g@n@a@lCcA`Be@pAc@jAq@fByAjAgA|A{AZg@`@_ARk@XaA\\aAz@gC\\cAz@aCx@iCVw@`@}@t@uAb@o@j@y@r@q@^[^Q~@a@h@Ch@?d@On@URA|@Oj@MNH~@BRAHEv@aAl@kAhA_CdAwB|BsEbCyEzAsCxDaIn@gAtBhA^Rr@y@HMDWCSYq@_@cAGkBNiAB]He@j@wARc@RULKHc@FYB_@AOMs@oB}Ey@cCAe@By@TgBPs@NWLKl@]Va@Nw@Ag@CSWu@]c@OGa@K_@AiADCoBCeAOcHhB}@VC"}}');
